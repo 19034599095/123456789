@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>桌面小花园 - 番茄钟</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f8f3;
+            min-height: 100vh;
+        }
+        
+        /* 登录界面 */
+        .auth-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, #E8F5E9 0%, #C8E6C9 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 1000;
+        }
+        
+        .auth-box {
+            background: white;
+            border-radius: 24px;
+            padding: 40px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            text-align: center;
+        }
+        
+        .auth-logo {
+            font-size: 64px;
+            margin-bottom: 16px;
+        }
+        
+        .auth-title {
+            font-size: 28px;
+            color: #2E7D32;
+            margin-bottom: 8px;
+        }
+        
+        .auth-subtitle {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 24px;
+        }
+        
+        .auth-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 24px;
+            background: #f5f5f5;
+            border-radius: 12px;
+            padding: 4px;
+        }
+        
+        .auth-tab {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            font-size: 16px;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .auth-tab.active {
+            background: white;
+            color: #4CAF50;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .auth-form {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        
+        .auth-form input {
+            padding: 14px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+        
+        .auth-form input:focus {
+            outline: none;
+            border-color: #4CAF50;
+        }
+        
+        .auth-btn {
+            padding: 14px;
+            background: linear-gradient(135deg, #4CAF50 0%, #66BB6A 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .auth-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(76,175,80,0.4);
+        }
+        
+        .guest-btn {
+            width: 100%;
+            padding: 12px;
+            background: transparent;
+            border: 2px dashed #ccc;
+            border-radius: 12px;
+            font-size: 14px;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .guest-btn:hover {
+            border-color: #4CAF50;
+            color: #4CAF50;
+        }
+        
+        .auth-message {
+            margin-top: 16px;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            display: none;
+        }
+        
+        .auth-message.success {
+            display: block;
+            background: #E8F5E9;
+            color: #2E7D32;
+        }
+        
+        .auth-message.error {
+            display: block;
+            background: #FFEBEE;
+            color: #C62828;
+        }
+        
+        .auth-message.info {
+            display: block;
+            background: #E3F2FD;
+            color: #1976D2;
+        }
+        
+        /* 主应用 */
+        .app {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            min-height: 100vh;
+            position: relative;
+            display: none;
+        }
+        
+        .app.show {
+            display: block;
+        }
+        
+        .user-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            background: #f8faf6;
+            border-bottom: 1px solid #e8e8e8;
+        }
+        
+        .user-name {
+            font-weight: bold;
+            color: #2E7D32;
+        }
+        
+        .sync-btn {
+            padding: 8px 16px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        
+        .logout-btn {
+            padding: 8px 16px;
+            background: #f0f0f0;
+            color: #666;
+            border: none;
+            border-radius: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            margin-left: 8px;
+        }
+        
+        .tab-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            max-width: 600px;
+            margin: 0 auto;
+            display: flex;
+            background: white;
+            padding: 8px;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            z-index: 100;
+        }
+        
+        .tab-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 8px;
+            color: #999;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .tab-item.active {
+            color: #4CAF50;
+        }
+        
+        .tab-icon {
+            font-size: 24px;
+        }
+        
+        .tab-text {
+            font-size: 12px;
+            margin-top: 4px;
+        }
+        
+        .page {
+            display: none;
+            padding: 20px;
+            padding-bottom: 80px;
+        }
+        
+        .page.active {
+            display: block;
+        }
+        
+        .timer-section {
+            text-align: center;
+            padding: 30px 0;
+        }
+        
+        .timer-circle {
+            width: 280px;
+            height: 280px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #fff 0%, #f8faf6 100%);
+            box-shadow: 0 8px 32px rgba(76,175,80,0.2);
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        
+        .timer-display {
+            font-size: 48px;
+            font-weight: bold;
+            color: #2E7D32;
+        }
+        
+        .timer-mode {
+            font-size: 14px;
+            color: #666;
+            margin-top: 8px;
+        }
+        
+        .timer-buttons {
+            margin-top: 30px;
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+        }
+        
+        .btn {
+            padding: 14px 32px;
+            border: none;
+            border-radius: 30px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #4CAF50 0%, #66BB6A 100%);
+            color: white;
+        }
+        
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #666;
+        }
+        
+        .btn-small {
+            padding: 10px 20px;
+            font-size: 14px;
+        }
+        
+        .plant-pet {
+            text-align: center;
+            margin-top: 20px;
+        }
+        
+        .plant-emoji {
+            font-size: 64px;
+            animation: bounce 2s infinite;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .plant-status {
+            margin-top: 12px;
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .stats-bar {
+            display: flex;
+            justify-content: space-around;
+            padding: 16px;
+            background: #f8faf6;
+            border-radius: 16px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #4CAF50;
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            color: #999;
+            margin-top: 4px;
+        }
+        
+        .mini-games {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+        
+        .game-btn {
+            flex: 1;
+            padding: 16px;
+            background: linear-gradient(135deg, #E3F2FD 0%, #BBDEFB 100%);
+            border: none;
+            border-radius: 16px;
+            font-size: 14px;
+            color: #1976D2;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .game-btn:hover {
+            transform: translateY(-2px);
+        }
+        
+        .garden-page {
+            text-align: center;
+        }
+        
+        .garden-plant {
+            font-size: 120px;
+            margin: 30px 0;
+            transition: all 0.3s;
+        }
+        
+        .garden-plant.wilted {
+            filter: grayscale(70%);
+            transform: rotate(-5deg);
+        }
+        
+        .garden-plant.bloomed {
+            animation: bloom 1s ease;
+        }
+        
+        @keyframes bloom {
+            0% { transform: scale(0.8); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+        
+        .progress-bar {
+            width: 80%;
+            height: 12px;
+            background: #eee;
+            border-radius: 6px;
+            margin: 20px auto;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4CAF50 0%, #8BC34A 100%);
+            border-radius: 6px;
+            transition: width 0.3s;
+        }
+        
+        .progress-text {
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .collection-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+        
+        .plant-card {
+            aspect-ratio: 1;
+            background: #f8faf6;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .plant-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        
+        .plant-card.locked {
+            filter: grayscale(100%);
+            opacity: 0.5;
+        }
+        
+        .plant-card .emoji {
+            font-size: 32px;
+        }
+        
+        .plant-card .name {
+            font-size: 12px;
+            color: #666;
+            margin-top: 4px;
+        }
+        
+        .ranking-list {
+            margin-top: 20px;
+        }
+        
+        .rank-item {
+            display: flex;
+            align-items: center;
+            padding: 16px;
+            background: #f8faf6;
+            border-radius: 12px;
+            margin-bottom: 12px;
+        }
+        
+        .rank-position {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #4CAF50;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            margin-right: 12px;
+        }
+        
+        .rank-position.top3 {
+            font-size: 20px;
+            background: linear-gradient(135deg, #FFC107 0%, #FF9800 100%);
+        }
+        
+        .rank-info {
+            flex: 1;
+        }
+        
+        .rank-name {
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .rank-value {
+            font-size: 12px;
+            color: #999;
+        }
+        
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 200;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .modal-overlay.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 24px;
+            padding: 30px;
+            width: 100%;
+            max-width: 400px;
+            position: relative;
+        }
+        
+        .modal-close {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            font-size: 24px;
+            cursor: pointer;
+            color: #999;
+        }
+        
+        .water-game-area {
+            width: 100%;
+            height: 200px;
+            background: linear-gradient(180deg, #E3F2FD 0%, #90CAF9 100%);
+            border-radius: 16px;
+            position: relative;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+        
+        .water-drop {
+            position: absolute;
+            font-size: 32px;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        
+        .water-drop:hover {
+            transform: scale(1.2);
+        }
+        
+        .game-score {
+            font-size: 24px;
+            font-weight: bold;
+            color: #4CAF50;
+            text-align: center;
+        }
+        
+        .qa-question {
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .qa-options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .qa-option {
+            padding: 16px;
+            background: #f5f5f5;
+            border: 2px solid transparent;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+        }
+        
+        .qa-option:hover {
+            border-color: #4CAF50;
+        }
+        
+        .qa-option.correct {
+            background: #E8F5E9;
+            border-color: #4CAF50;
+        }
+        
+        .qa-option.wrong {
+            background: #FFEBEE;
+            border-color: #F44336;
+        }
+        
+        .toast {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 16px 32px;
+            border-radius: 30px;
+            font-size: 16px;
+            z-index: 300;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .toast.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <!-- 登录界面 -->
+    <div class="auth-container" id="auth-container">
+        <div class="auth-box">
+            <div class="auth-logo">🌱</div>
+            <h2 class="auth-title">桌面小花园</h2>
+            <p class="auth-subtitle">登录同步你的花园数据</p>
+            
+            <div class="auth-tabs">
+                <button class="auth-tab active" id="tab-login">登录</button>
+                <button class="auth-tab" id="tab-register">注册</button>
+            </div>
+            
+            <!-- 登录表单 -->
+            <form id="login-form" class="auth-form">
+                <input type="email" id="login-email" placeholder="邮箱" required>
+                <input type="password" id="login-password" placeholder="密码" required>
+                <button type="submit" class="auth-btn">登录</button>
+            </form>
+            
+            <!-- 注册表单 -->
+            <form id="register-form" class="auth-form" style="display: none;">
+                <input type="text" id="register-username" placeholder="用户名" required>
+                <input type="email" id="register-email" placeholder="邮箱" required>
+                <input type="password" id="register-password" placeholder="密码" required>
+                <button type="submit" class="auth-btn">注册</button>
+            </form>
+            
+            <button id="guest-btn" class="guest-btn">游客模式（数据仅本地保存）</button>
+            
+            <div id="auth-message" class="auth-message"></div>
+        </div>
+    </div>
+    
+    <!-- 主应用 -->
+    <div class="app" id="app">
+        <!-- 用户栏 -->
+        <div class="user-bar">
+            <span class="user-name" id="user-name">游客模式</span>
+            <div>
+                <button class="sync-btn" id="sync-btn">🔄 同步</button>
+                <button class="logout-btn" id="logout-btn">退出</button>
+            </div>
+        </div>
+        
+        <!-- 专注页 -->
+        <div class="page active" id="page-focus">
+            <div class="stats-bar">
+                <div class="stat-item">
+                    <div class="stat-value" id="stat-today">0</div>
+                    <div class="stat-label">今日番茄</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="stat-total">0</div>
+                    <div class="stat-label">累计番茄</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="stat-level">1</div>
+                    <div class="stat-label">花园等级</div>
+                </div>
+            </div>
+            
+            <div class="timer-section">
+                <div class="timer-circle">
+                    <div class="timer-display" id="timer-display">25:00</div>
+                </div>
+                <div class="timer-mode" id="timer-mode">专注模式</div>
+                
+                <div class="timer-buttons">
+                    <button class="btn btn-primary" id="btn-start">开始专注</button>
+                    <button class="btn btn-secondary btn-small" id="btn-pause" style="display: none;">暂停</button>
+                    <button class="btn btn-secondary btn-small" id="btn-abort" style="display: none;">放弃</button>
+                </div>
+            </div>
+            
+            <div class="plant-pet">
+                <div class="plant-emoji" id="plant-emoji">🌱</div>
+                <div class="plant-status" id="plant-status">幼苗期</div>
+            </div>
+            
+            <div class="mini-games">
+                <button class="game-btn" id="btn-water-game">💧 浇水游戏</button>
+                <button class="game-btn" id="btn-qa">📚 百科问答</button>
+            </div>
+        </div>
+        
+        <!-- 花园页 -->
+        <div class="page" id="page-garden">
+            <h2 style="text-align: center; margin-bottom: 20px; color: #2E7D32;">🌿 我的花园</h2>
+            
+            <div class="garden-plant" id="garden-plant">🌱</div>
+            
+            <div class="progress-bar">
+                <div class="progress-fill" id="plant-progress" style="width: 0%"></div>
+            </div>
+            <div class="progress-text" id="plant-progress-text">生长进度: 0/4</div>
+            
+            <div style="margin-top: 20px;">
+                <button class="btn btn-primary" id="btn-new-plant" style="width: 100%;">🌱 培育新植物</button>
+            </div>
+            
+            <h3 style="margin-top: 30px; color: #666;">🌼 已解锁植物</h3>
+            <div class="collection-grid" id="garden-collection"></div>
+        </div>
+        
+        <!-- 图鉴页 -->
+        <div class="page" id="page-collection">
+            <h2 style="text-align: center; margin-bottom: 20px; color: #2E7D32;">📖 植物图鉴</h2>
+            <p style="text-align: center; color: #999; margin-bottom: 20px;">已解锁 <span id="unlocked-count">0</span> / 8 种植物</p>
+            <div class="collection-grid" id="collection-grid"></div>
+            
+            <div id="plant-detail-modal" class="modal-overlay">
+                <div class="modal-content">
+                    <div class="modal-close" onclick="closePlantDetail()">×</div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 80px; margin: 20px 0;" id="detail-emoji">🌱</div>
+                        <h3 id="detail-name" style="color: #2E7D32; margin-bottom: 10px;">植物名称</h3>
+                        <p id="detail-desc" style="color: #666; margin-bottom: 10px;">描述</p>
+                        <p id="detail-tips" style="color: #999; font-size: 14px;">小贴士</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 排行榜页 -->
+        <div class="page" id="page-ranking">
+            <h2 style="text-align: center; margin-bottom: 20px; color: #2E7D32;">🏆 排行榜</h2>
+            <div class="ranking-list" id="ranking-list"></div>
+        </div>
+        
+        <!-- 底部标签 -->
+        <div class="tab-bar">
+            <div class="tab-item active" onclick="switchTab('focus')">
+                <span class="tab-icon">🍅</span>
+                <span class="tab-text">专注</span>
+            </div>
+            <div class="tab-item" onclick="switchTab('garden')">
+                <span class="tab-icon">🌸</span>
+                <span class="tab-text">花园</span>
+            </div>
+            <div class="tab-item" onclick="switchTab('collection')">
+                <span class="tab-icon">📖</span>
+                <span class="tab-text">图鉴</span>
+            </div>
+            <div class="tab-item" onclick="switchTab('ranking')">
+                <span class="tab-icon">🏆</span>
+                <span class="tab-text">排行</span>
+            </div>
+        </div>
+        
+        <!-- 浇水游戏弹窗 -->
+        <div id="water-modal" class="modal-overlay">
+            <div class="modal-content">
+                <div class="modal-close" onclick="closeWaterGame()">×</div>
+                <h3 style="text-align: center; color: #2E7D32; margin-bottom: 10px;">💧 浇水游戏</h3>
+                <p style="text-align: center; color: #999; margin-bottom: 20px;">点击水滴浇水，获得成长值！</p>
+                <div class="water-game-area" id="water-game-area"></div>
+                <div class="game-score" id="water-score">得分: 0</div>
+                <button class="btn btn-primary" style="width: 100%; margin-top: 20px;" onclick="startWaterGame()">开始游戏</button>
+            </div>
+        </div>
+        
+        <!-- 问答弹窗 -->
+        <div id="qa-modal" class="modal-overlay">
+            <div class="modal-content">
+                <div class="modal-close" onclick="closeQA()">×</div>
+                <h3 style="text-align: center; color: #2E7D32; margin-bottom: 20px;">📚 植物百科问答</h3>
+                <div class="qa-question" id="qa-question">问题</div>
+                <div class="qa-options" id="qa-options"></div>
+                <button class="btn btn-secondary" style="width: 100%; margin-top: 20px; display: none;" id="btn-next-question">下一题</button>
+            </div>
+        </div>
+        
+        <!-- 提示消息 -->
+        <div class="toast" id="toast"></div>
+    </div>
+
+    <script>
+        // Supabase 配置 - 使用你的数据库
+        const SUPABASE_URL = 'https://nsbsxcecjsgydihmzgnw.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5zYnN4Y2VjanNneWRpaG16Z253Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgwMzk3MzMsImV4cCI6MjA5MzYxNTczM30.yXyWG4xoyvl7Yuc1oEKetSt8CGL35Ntw2EpXCiotojk';
+        
+        // 初始化 Supabase
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        
+        // 植物数据
+        const PLANTS = [
+            { id: 1, name: '多肉', emoji: '🌵', minTime: 3, maxTime: 8, desc: '多肉植物耐旱易养，叶片肥厚饱满', tips: '需要充足阳光，但要避免暴晒' },
+            { id: 2, name: '仙人掌', emoji: '🌿', minTime: 5, maxTime: 12, desc: '仙人掌生命力顽强，能在干旱环境生存', tips: '宁可少浇水也不要浇多' },
+            { id: 3, name: '向日葵', emoji: '🌻', minTime: 4, maxTime: 9, desc: '向日葵追逐阳光生长，代表积极向上', tips: '需要充足的阳光才能茁壮成长' },
+            { id: 4, name: '薄荷', emoji: '🌱', minTime: 2, maxTime: 6, desc: '薄荷清新芳香，可食用可驱蚊', tips: '定期修剪可以促进分枝' },
+            { id: 5, name: '绿萝', emoji: '🍃', minTime: 6, maxTime: 10, desc: '绿萝是优秀的空气净化植物', tips: '喜欢温暖湿润的环境' },
+            { id: 6, name: '绣球', emoji: '💐', minTime: 7, maxTime: 11, desc: '绣球花花球饱满，颜色会随土壤变化', tips: '喜欢酸性土壤' },
+            { id: 7, name: '铃兰', emoji: '🌸', minTime: 3, maxTime: 7, desc: '铃兰花形优雅，香气清新', tips: '适合半阴环境' },
+            { id: 8, name: '小雏菊', emoji: '🌼', minTime: 4, maxTime: 8, desc: '小雏菊花色清新，生命力旺盛', tips: '喜欢充足阳光' }
+        ];
+        
+        // 问答数据
+        const QUESTIONS = [
+            { question: '多肉植物最适合的浇水频率是？', options: ['每天', '每周一次', '每月一次'], answer: 1 },
+            { question: '向日葵为什么会跟着太阳转？', options: ['喜欢温暖', '生长素分布不均', '偶然现象'], answer: 1 },
+            { question: '薄荷属于哪种类型的植物？', options: ['多肉植物', '香草植物', '水生植物'], answer: 1 },
+            { question: '仙人掌原产于哪里？', options: ['热带雨林', '沙漠地区', '寒带地区'], answer: 1 },
+            { question: '绿萝可以净化空气中的哪种物质？', options: ['氧气', '甲醛', '二氧化碳'], answer: 1 }
+        ];
+        
+        // 数据存储键
+        const STORAGE_KEY = 'garden_data';
+        
+        // 用户状态
+        let currentUser = null;
+        let isGuestMode = true;
+        
+        // 用户数据
+        let userData = {
+            todayTomatoes: 0,
+            totalTomatoes: 0,
+            gardenLevel: 1,
+            lastFocusDate: new Date().toDateString(),
+            unlockedPlants: [],
+            currentPlant: null,
+            plantRecords: []
+        };
+        
+        // 计时器状态
+        let timerState = {
+            timeLeft: 25 * 60,
+            isRunning: false,
+            isPaused: false,
+            mode: 'focus',
+            pomodoroCount: 0
+        };
+        
+        // 游戏状态
+        let waterGameScore = 0;
+        let waterGameInterval = null;
+        let currentQuestionIndex = 0;
+        
+        // 初始化
+        function initApp() {
+            loadData();
+            checkNewDay();
+            initCurrentPlant();
+            updateUI();
+            initEventListeners();
+        }
+        
+        // 加载本地数据
+        function loadData() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                userData = JSON.parse(saved);
+            }
+        }
+        
+        // 保存数据
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
+        }
+        
+        // 检查新的一天
+        function checkNewDay() {
+            const today = new Date().toDateString();
+            if (userData.lastFocusDate !== today) {
+                userData.todayTomatoes = 0;
+                userData.lastFocusDate = today;
+                saveData();
+            }
+        }
+        
+        // 初始化当前植物
+        function initCurrentPlant() {
+            if (!userData.currentPlant) {
+                userData.currentPlant = createNewPlant();
+                saveData();
+            }
+        }
+        
+        // 创建新植物
+        function createNewPlant() {
+            const plant = PLANTS[Math.floor(Math.random() * PLANTS.length)];
+            const bloomTime = Math.floor(Math.random() * (plant.maxTime - plant.minTime + 1)) + plant.minTime;
+            
+            return {
+                ...plant,
+                bloomTime: bloomTime * 60,
+                currentWater: 0,
+                totalWaterNeeded: 4,
+                stage: 0,
+                focusMinutes: 0,
+                isBloomed: false,
+                isWilted: false,
+                createdAt: Date.now()
+            };
+        }
+        
+        // 更新UI
+        function updateUI() {
+            updateStats();
+            updateTimerDisplay();
+            updatePlantDisplay();
+            updateGardenPage();
+            updateCollectionPage();
+            updateRankingPage();
+            updateUserBar();
+        }
+        
+        // 更新统计数据
+        function updateStats() {
+            document.getElementById('stat-today').textContent = userData.todayTomatoes;
+            document.getElementById('stat-total').textContent = userData.totalTomatoes;
+            document.getElementById('stat-level').textContent = userData.gardenLevel;
+            document.getElementById('unlocked-count').textContent = userData.unlockedPlants.length;
+        }
+        
+        // 更新计时器显示
+        function updateTimerDisplay() {
+            const minutes = Math.floor(timerState.timeLeft / 60);
+            const seconds = timerState.timeLeft % 60;
+            document.getElementById('timer-display').textContent = 
+                String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+            
+            const modes = {
+                focus: '专注模式',
+                break: '短休息',
+                longBreak: '长休息'
+            };
+            document.getElementById('timer-mode').textContent = modes[timerState.mode];
+        }
+        
+        // 更新植物显示
+        function updatePlantDisplay() {
+            const plant = userData.currentPlant;
+            if (!plant) return;
+            
+            const emojis = ['🌱', '🌿', '🪴', '🌸'];
+            const stages = ['种子期', '幼苗期', '成长期', '开花期'];
+            
+            document.getElementById('plant-emoji').textContent = plant.isBloomed ? plant.emoji : emojis[plant.stage];
+            document.getElementById('plant-status').textContent = stages[plant.stage] + (plant.isWilted ? ' (枯萎)' : '');
+            
+            const gardenPlant = document.getElementById('garden-plant');
+            gardenPlant.textContent = plant.isBloomed ? plant.emoji : emojis[plant.stage];
+            gardenPlant.className = 'garden-plant' + (plant.isWilted ? ' wilted' : '') + (plant.isBloomed ? ' bloomed' : '');
+        }
+        
+        // 更新花园页面
+        function updateGardenPage() {
+            const plant = userData.currentPlant;
+            if (!plant) return;
+            
+            const progress = (plant.currentWater / plant.totalWaterNeeded) * 100;
+            document.getElementById('plant-progress').style.width = progress + '%';
+            document.getElementById('plant-progress-text').textContent = 
+                `生长进度: ${plant.currentWater}/${plant.totalWaterNeeded}`;
+            
+            const grid = document.getElementById('garden-collection');
+            grid.innerHTML = userData.unlockedPlants.map(id => {
+                const p = PLANTS.find(x => x.id === id);
+                return `<div class="plant-card"><div class="emoji">${p.emoji}</div><div class="name">${p.name}</div></div>`;
+            }).join('');
+        }
+        
+        // 更新图鉴页面
+        function updateCollectionPage() {
+            const grid = document.getElementById('collection-grid');
+            grid.innerHTML = PLANTS.map(plant => {
+                const isUnlocked = userData.unlockedPlants.includes(plant.id);
+                return `
+                    <div class="plant-card ${isUnlocked ? '' : 'locked'}" onclick="${isUnlocked ? 'showPlantDetail(' + plant.id + ')' : ''}">
+                        <div class="emoji">${plant.emoji}</div>
+                        <div class="name">${isUnlocked ? plant.name : '???'}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        // 更新排行榜
+        async function updateRankingPage() {
+            try {
+                // 从云端获取排行榜
+                const { data, error } = await supabase
+                    .from('users')
+                    .select('username, total_tomatoes')
+                    .order('total_tomatoes', { ascending: false })
+                    .limit(10);
+                
+                if (error || !data) {
+                    throw error;
+                }
+                
+                const list = document.getElementById('ranking-list');
+                list.innerHTML = data.map((user, index) => `
+                    <div class="rank-item">
+                        <div class="rank-position ${index < 3 ? 'top3' : ''}">${index < 3 ? ['🥇', '🥈', '🥉'][index] : index + 1}</div>
+                        <div class="rank-info">
+                            <div class="rank-name">${user.username}</div>
+                            <div class="rank-value">${user.total_tomatoes || 0} 个番茄</div>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                // 使用本地模拟数据
+                const mockRanking = [
+                    { username: '园艺大师', total_tomatoes: 156 },
+                    { username: '绿色使者', total_tomatoes: 128 },
+                    { username: '植物爱好者', total_tomatoes: 98 },
+                    { username: '小花匠', total_tomatoes: 76 },
+                    { username: '新手园丁', total_tomatoes: 45 }
+                ];
+                
+                const list = document.getElementById('ranking-list');
+                list.innerHTML = mockRanking.map((user, index) => `
+                    <div class="rank-item">
+                        <div class="rank-position ${index < 3 ? 'top3' : ''}">${index < 3 ? ['🥇', '🥈', '🥉'][index] : index + 1}</div>
+                        <div class="rank-info">
+                            <div class="rank-name">${user.username}</div>
+                            <div class="rank-value">${user.total_tomatoes} 个番茄</div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+        
+        // 更新用户栏
+        function updateUserBar() {
+            const userNameEl = document.getElementById('user-name');
+            if (isGuestMode) {
+                userNameEl.textContent = '游客模式';
+                document.getElementById('sync-btn').style.display = 'none';
+            } else if (currentUser) {
+                userNameEl.textContent = currentUser.email || '已登录';
+                document.getElementById('sync-btn').style.display = 'inline-block';
+            }
+        }
+        
+        // 初始化事件监听器
+        function initEventListeners() {
+            // 计时器按钮
+            document.getElementById('btn-start').addEventListener('click', startTimer);
+            document.getElementById('btn-pause').addEventListener('click', pauseTimer);
+            document.getElementById('btn-abort').addEventListener('click', abortTimer);
+            
+            // 小游戏按钮
+            document.getElementById('btn-water-game').addEventListener('click', () => {
+                document.getElementById('water-modal').classList.add('active');
+            });
+            document.getElementById('btn-qa').addEventListener('click', () => {
+                document.getElementById('qa-modal').classList.add('active');
+                loadQuestion();
+            });
+            
+            // 新植物按钮
+            document.getElementById('btn-new-plant').addEventListener('click', startNewPlant);
+            
+            // 同步按钮
+            document.getElementById('sync-btn').addEventListener('click', syncData);
+            
+            // 退出按钮
+            document.getElementById('logout-btn').addEventListener('click', logout);
+        }
+        
+        // 切换标签
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            
+            event.currentTarget.classList.add('active');
+            document.getElementById('page-' + tabName).classList.add('active');
+            
+            // 如果切换到排行榜，刷新数据
+            if (tabName === 'ranking') {
+                updateRankingPage();
+            }
+        }
+        
+        // 开始计时
+        function startTimer() {
+            if (timerState.isRunning) return;
+            
+            timerState.isRunning = true;
+            document.getElementById('btn-start').style.display = 'none';
+            document.getElementById('btn-pause').style.display = 'inline-block';
+            document.getElementById('btn-abort').style.display = 'inline-block';
+            
+            timerState.interval = setInterval(() => {
+                if (timerState.timeLeft > 0) {
+                    timerState.timeLeft--;
+                    updateTimerDisplay();
+                    
+                    if (userData.currentPlant && !userData.currentPlant.isWilted) {
+                        userData.currentPlant.focusMinutes++;
+                    }
+                } else {
+                    completeTimer();
+                }
+            }, 1000);
+        }
+        
+        // 暂停计时
+        function pauseTimer() {
+            timerState.isPaused = true;
+            clearInterval(timerState.interval);
+            document.getElementById('btn-pause').style.display = 'none';
+            document.getElementById('btn-start').style.display = 'inline-block';
+        }
+        
+        // 放弃计时
+        function abortTimer() {
+            clearInterval(timerState.interval);
+            timerState.isRunning = false;
+            timerState.timeLeft = 25 * 60;
+            timerState.mode = 'focus';
+            updateTimerDisplay();
+            
+            if (userData.currentPlant) {
+                userData.currentPlant.isWilted = true;
+            }
+            
+            document.getElementById('btn-start').style.display = 'inline-block';
+            document.getElementById('btn-pause').style.display = 'none';
+            document.getElementById('btn-abort').style.display = 'none';
+            updatePlantDisplay();
+            saveData();
+            
+            showToast('😢 植物枯萎了，重新开始吧');
+        }
+        
+        // 完成计时
+        async function completeTimer() {
+            clearInterval(timerState.interval);
+            timerState.isRunning = false;
+            
+            userData.todayTomatoes++;
+            userData.totalTomatoes++;
+            userData.gardenLevel = Math.floor(userData.totalTomatoes / 10) + 1;
+            
+            if (userData.currentPlant && !userData.currentPlant.isWilted) {
+                waterPlant();
+            }
+            
+            timerState.pomodoroCount++;
+            if (timerState.pomodoroCount >= 4) {
+                timerState.mode = 'longBreak';
+                timerState.timeLeft = 15 * 60;
+                timerState.pomodoroCount = 0;
+            } else {
+                timerState.mode = 'break';
+                timerState.timeLeft = 5 * 60;
+            }
+            
+            updateUI();
+            saveData();
+            
+            // 同步到云端
+            if (!isGuestMode && currentUser) {
+                await syncData();
+            }
+            
+            document.getElementById('btn-start').style.display = 'inline-block';
+            document.getElementById('btn-pause').style.display = 'none';
+            document.getElementById('btn-abort').style.display = 'none';
+            
+            showToast('🎉 完成！休息一下吧');
+        }
+        
+        // 给植物浇水
+        function waterPlant() {
+            const plant = userData.currentPlant;
+            if (!plant || plant.isBloomed) return;
+            
+            plant.currentWater++;
+            plant.isWilted = false;
+            
+            if (plant.currentWater >= plant.totalWaterNeeded) {
+                plant.stage++;
+                plant.currentWater = 0;
+                
+                if (plant.stage >= 3 && plant.focusMinutes >= plant.bloomTime) {
+                    plant.isBloomed = true;
+                    plant.stage = 3;
+                    
+                    if (!userData.unlockedPlants.includes(plant.id)) {
+                        userData.unlockedPlants.push(plant.id);
+                        userData.plantRecords.push({
+                            plantId: plant.id,
+                            name: plant.name,
+                            emoji: plant.emoji,
+                            completedAt: Date.now()
+                        });
+                    }
+                    
+                    showToast('🌸 恭喜！植物开花了！');
+                }
+            }
+        }
+        
+        // 开始新植物
+        function startNewPlant() {
+            userData.currentPlant = createNewPlant();
+            updateUI();
+            saveData();
+            showToast('🌱 新的种子种下了！');
+        }
+        
+        // 浇水游戏
+        function startWaterGame() {
+            waterGameScore = 0;
+            updateWaterScore();
+            
+            const area = document.getElementById('water-game-area');
+            area.innerHTML = '';
+            
+            waterGameInterval = setInterval(() => {
+                const drop = document.createElement('div');
+                drop.className = 'water-drop';
+                drop.textContent = '💧';
+                drop.style.left = Math.random() * 80 + '%';
+                drop.style.top = '-40px';
+                drop.style.animation = `fall ${2 + Math.random() * 2}s linear forwards`;
+                
+                drop.addEventListener('click', () => {
+                    waterGameScore += 5;
+                    updateWaterScore();
+                    drop.remove();
+                    
+                    if (userData.currentPlant) {
+                        userData.currentPlant.focusMinutes += 5;
+                        saveData();
+                    }
+                });
+                
+                area.appendChild(drop);
+                setTimeout(() => drop.remove(), 4000);
+            }, 500);
+            
+            setTimeout(() => {
+                stopWaterGame();
+                showToast(`💧 游戏结束！获得 ${waterGameScore} 分，植物成长加速！`);
+            }, 15000);
+        }
+        
+        function stopWaterGame() {
+            clearInterval(waterGameInterval);
+            document.getElementById('water-game-area').innerHTML = '';
+        }
+        
+        function updateWaterScore() {
+            document.getElementById('water-score').textContent = '得分: ' + waterGameScore;
+        }
+        
+        function closeWaterGame() {
+            stopWaterGame();
+            document.getElementById('water-modal').classList.remove('active');
+        }
+        
+        // 问答功能
+        function loadQuestion() {
+            const question = QUESTIONS[currentQuestionIndex];
+            document.getElementById('qa-question').textContent = question.question;
+            
+            const options = document.getElementById('qa-options');
+            options.innerHTML = question.options.map((opt, index) => `
+                <div class="qa-option" onclick="checkAnswer(${index})">${opt}</div>
+            `).join('');
+            
+            document.getElementById('btn-next-question').style.display = 'none';
+        }
+        
+        function checkAnswer(index) {
+            const question = QUESTIONS[currentQuestionIndex];
+            const options = document.querySelectorAll('.qa-option');
+            
+            options.forEach((opt, i) => {
+                opt.classList.remove('correct', 'wrong');
+                opt.style.pointerEvents = 'none';
+                if (i === question.answer) {
+                    opt.classList.add('correct');
+                } else if (i === index && i !== question.answer) {
+                    opt.classList.add('wrong');
+                }
+            });
+            
+            if (index === question.answer) {
+                if (userData.currentPlant) {
+                    userData.currentPlant.focusMinutes += 60;
+                    saveData();
+                }
+                showToast('✅ 答对了！植物成长加速！');
+            } else {
+                showToast('❌ 答错了，再试试！');
+            }
+            
+            currentQuestionIndex = (currentQuestionIndex + 1) % QUESTIONS.length;
+            document.getElementById('btn-next-question').style.display = 'block';
+        }
+        
+        function closeQA() {
+            document.getElementById('qa-modal').classList.remove('active');
+        }
+        
+        // 植物详情
+        function showPlantDetail(plantId) {
+            const plant = PLANTS.find(p => p.id === plantId);
+            if (!plant) return;
+            
+            document.getElementById('detail-emoji').textContent = plant.emoji;
+            document.getElementById('detail-name').textContent = plant.name;
+            document.getElementById('detail-desc').textContent = plant.desc;
+            document.getElementById('detail-tips').textContent = '💡 ' + plant.tips;
+            
+            document.getElementById('plant-detail-modal').classList.add('active');
+        }
+        
+        function closePlantDetail() {
+            document.getElementById('plant-detail-modal').classList.remove('active');
+        }
+        
+        // 显示提示
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+        
+        // 登录功能
+        async function login(email, password) {
+            showAuthMessage('登录中...', 'info');
+            
+            try {
+                const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+                if (error) throw error;
+                
+                currentUser = data.user;
+                isGuestMode = false;
+                
+                // 加载云端数据
+                await loadCloudData();
+                
+                showAuthMessage('登录成功！', 'success');
+                setTimeout(() => {
+                    document.getElementById('auth-container').style.display = 'none';
+                    document.getElementById('app').classList.add('show');
+                    initApp();
+                }, 1000);
+                
+            } catch (error) {
+                showAuthMessage('登录失败: ' + error.message, 'error');
+            }
+        }
+        
+        // 注册功能
+        async function register(username, email, password) {
+            showAuthMessage('注册中...', 'info');
+            
+            try {
+                // 注册认证
+                const { data: authData, error: authError } = await supabase.auth.signUp({ email, password });
+                if (authError) throw authError;
+                
+                // 创建用户记录
+                const { error: userError } = await supabase
+                    .from('users')
+                    .insert([{
+                        id: authData.user.id,
+                        email,
+                        username
+                    }]);
+                
+                if (userError) throw userError;
+                
+                showAuthMessage('注册成功！请登录', 'success');
+                document.getElementById('tab-login').click();
+                
+            } catch (error) {
+                showAuthMessage('注册失败: ' + error.message, 'error');
+            }
+        }
+        
+        // 游客模式
+        function enterGuestMode() {
+            isGuestMode = true;
+            currentUser = null;
+            document.getElementById('auth-container').style.display = 'none';
+            document.getElementById('app').classList.add('show');
+            initApp();
+        }
+        
+        // 退出登录
+        async function logout() {
+            if (!isGuestMode) {
+                await supabase.auth.signOut();
+            }
+            currentUser = null;
+            isGuestMode = true;
+            localStorage.removeItem(STORAGE_KEY);
+            location.reload();
+        }
+        
+        // 显示认证消息
+        function showAuthMessage(message, type) {
+            const el = document.getElementById('auth-message');
+            el.textContent = message;
+            el.className = 'auth-message ' + type;
+        }
+        
+        // 加载云端数据
+        async function loadCloudData() {
+            try {
+                const { data, error } = await supabase
+                    .from('users')
+                    .select('*')
+                    .eq('id', currentUser.id)
+                    .single();
+                
+                if (data) {
+                    userData.totalTomatoes = data.total_tomatoes || 0;
+                    userData.gardenLevel = data.garden_level || 1;
+                    userData.unlockedPlants = data.unlocked_plants || [];
+                }
+            } catch (error) {
+                console.error('加载云端数据失败:', error);
+            }
+        }
+        
+        // 同步数据到云端
+        async function syncData() {
+            if (isGuestMode || !currentUser) {
+                showToast('请先登录才能同步数据');
+                return;
+            }
+            
+            showToast('🔄 正在同步...');
+            
+            try {
+                await supabase
+                    .from('users')
+                    .upsert([{
+                        id: currentUser.id,
+                        total_tomatoes: userData.totalTomatoes,
+                        garden_level: userData.gardenLevel,
+                        unlocked_plants: userData.unlockedPlants
+                    }]);
+                
+                showToast('✅ 同步成功！');
+            } catch (error) {
+                console.error('同步失败:', error);
+                showToast('❌ 同步失败');
+            }
+        }
+        
+        // 添加登录事件监听
+        document.getElementById('tab-login').addEventListener('click', () => {
+            document.getElementById('tab-login').classList.add('active');
+            document.getElementById('tab-register').classList.remove('active');
+            document.getElementById('login-form').style.display = 'flex';
+            document.getElementById('register-form').style.display = 'none';
+        });
+        
+        document.getElementById('tab-register').addEventListener('click', () => {
+            document.getElementById('tab-register').classList.add('active');
+            document.getElementById('tab-login').classList.remove('active');
+            document.getElementById('register-form').style.display = 'flex';
+            document.getElementById('login-form').style.display = 'none';
+        });
+        
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            login(email, password);
+        });
+        
+        document.getElementById('register-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = document.getElementById('register-username').value;
+            const email = document.getElementById('register-email').value;
+            const password = document.getElementById('register-password').value;
+            register(username, email, password);
+        });
+        
+        document.getElementById('guest-btn').addEventListener('click', enterGuestMode);
+        
+        // 添加下落动画样式
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes fall {
+                to { transform: translateY(240px); }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>

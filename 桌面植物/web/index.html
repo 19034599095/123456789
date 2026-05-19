@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>桌面小花园 - 番茄钟</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="supabase.js"></script>
+    <script>
+        // 默认使用游客模式，直接进入应用
+        document.addEventListener('DOMContentLoaded', () => {
+            let user = localStorage.getItem('garden_user');
+            if (!user) {
+                // 创建游客用户
+                user = JSON.stringify({
+                    id: 'guest_' + Date.now(),
+                    email: 'guest@example.com',
+                    isGuest: true
+                });
+                localStorage.setItem('garden_user', user);
+            }
+        });
+    </script>
+</head>
+<body>
+    <div class="app">
+        <!-- 登录界面 -->
+        <div id="auth-container" class="auth-container" style="display: none;">
+            <div class="auth-box">
+                <div class="auth-logo">🌱</div>
+                <h2 class="auth-title">桌面小花园</h2>
+                <p class="auth-subtitle">登录同步你的花园数据</p>
+                
+                <div class="auth-tabs">
+                    <button class="auth-tab active" data-tab="login">登录</button>
+                    <button class="auth-tab" data-tab="register">注册</button>
+                </div>
+                
+                <form id="login-form" class="auth-form">
+                    <input type="email" id="login-email" placeholder="邮箱" required>
+                    <input type="password" id="login-password" placeholder="密码" required>
+                    <button type="submit" class="auth-btn">登录</button>
+                </form>
+                
+                <form id="register-form" class="auth-form" style="display: none;">
+                    <input type="text" id="register-username" placeholder="用户名" required>
+                    <input type="email" id="register-email" placeholder="邮箱" required>
+                    <input type="password" id="register-password" placeholder="密码" required>
+                    <button type="submit" class="auth-btn">注册</button>
+                </form>
+                
+                <button id="guest-btn" class="guest-btn">游客模式（数据仅本地保存）</button>
+                
+                <div id="auth-message" class="auth-message"></div>
+            </div>
+        </div>
+        
+        <!-- 用户信息显示 -->
+        <div id="user-bar" class="user-bar" style="display: none;">
+            <span id="user-name">游客</span>
+            <button id="sync-btn" class="sync-btn">🔄 同步</button>
+            <button id="logout-btn" class="logout-btn">退出</button>
+        </div>
+        <div class="tab-bar">
+            <div class="tab-item active" data-tab="focus">
+                <span class="tab-icon">🍅</span>
+                <span class="tab-text">专注</span>
+            </div>
+            <div class="tab-item" data-tab="garden">
+                <span class="tab-icon">🌸</span>
+                <span class="tab-text">花园</span>
+            </div>
+            <div class="tab-item" data-tab="collection">
+                <span class="tab-icon">📖</span>
+                <span class="tab-text">图鉴</span>
+            </div>
+            <div class="tab-item" data-tab="ranking">
+                <span class="tab-icon">🏆</span>
+                <span class="tab-text">排行</span>
+            </div>
+        </div>
+
+        <div class="page" id="page-focus">
+            <div class="page-header">
+                <h1 class="page-title">桌面小花园</h1>
+                <p class="page-subtitle">专注25分钟，养出你的专属小植物</p>
+            </div>
+
+            <div class="stats-bar">
+                <div class="stat-item">
+                    <span class="stat-value" id="today-tomatoes">0</span>
+                    <span class="stat-label">今日番茄</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value" id="total-tomatoes">0</span>
+                    <span class="stat-label">总番茄数</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value" id="garden-level">1</span>
+                    <span class="stat-label">花园等级</span>
+                </div>
+            </div>
+
+            <div class="timer-container">
+                <div class="timer-circle">
+                    <div class="timer-progress" id="timer-progress"></div>
+                    <div class="timer-display">
+                        <span class="timer-time" id="timer-time">25:00</span>
+                        <span class="timer-mode" id="timer-mode">专注模式</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="plant-pet" id="plant-pet">
+                <div class="plant-emoji" id="current-plant-emoji">🌱</div>
+                <div class="plant-message" id="plant-message">开始专注吧！</div>
+            </div>
+
+            <div class="timer-controls">
+                <button class="btn btn-primary" id="btn-start">开始专注</button>
+                <button class="btn btn-secondary" id="btn-pause" style="display: none;">暂停</button>
+                <button class="btn btn-danger" id="btn-abort" style="display: none;">放弃</button>
+            </div>
+
+            <div class="water-game-btn">
+                <button class="btn btn-water" id="btn-water-game">💧 浇水小游戏</button>
+            </div>
+
+            <div class="qa-btn">
+                <button class="btn btn-qa" id="btn-qa">📚 植物百科</button>
+            </div>
+        </div>
+
+        <div class="page" id="page-garden" style="display: none;">
+            <div class="page-header">
+                <h1 class="page-title">我的花园</h1>
+                <p class="page-subtitle">用心培育每一株植物</p>
+            </div>
+
+            <div class="garden-stats">
+                <div class="stat-item">
+                    <span class="stat-value" id="garden-total-tomatoes">0</span>
+                    <span class="stat-label">总番茄数</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value" id="unlocked-count">0</span>
+                    <span class="stat-label">已解锁植物</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value" id="garden-level-display">1</span>
+                    <span class="stat-label">花园等级</span>
+                </div>
+            </div>
+
+            <div class="current-plant-card" id="current-plant-card">
+                <div class="plant-header">
+                    <span class="plant-emoji-large" id="garden-plant-emoji">🌱</span>
+                    <div class="plant-info">
+                        <span class="plant-name" id="garden-plant-name">-</span>
+                        <span class="plant-stage-badge" id="garden-plant-stage">种子</span>
+                    </div>
+                </div>
+
+                <div class="plant-progress">
+                    <div class="progress-section">
+                        <span class="progress-label">成长进度</span>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="growth-progress" style="width: 0%"></div>
+                        </div>
+                        <span class="progress-text" id="growth-text">0 / 4 次浇水</span>
+                    </div>
+
+                    <div class="progress-section">
+                        <span class="progress-label">开花倒计时</span>
+                        <div class="progress-bar">
+                            <div class="progress-fill bloom" id="bloom-progress" style="width: 0%"></div>
+                        </div>
+                        <span class="progress-text" id="bloom-text">0 / 5 分钟</span>
+                    </div>
+                </div>
+
+                <div class="plant-status">
+                    <div class="status-item" id="status-growing">
+                        <span class="status-icon">🌿</span>
+                        <span class="status-text">生长中</span>
+                    </div>
+                    <div class="status-item" id="status-bloomed">
+                        <span class="status-icon">🌸</span>
+                        <span class="status-text">未开花</span>
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" id="btn-new-plant" style="display: none;">🌱 重新种植</button>
+            </div>
+
+            <div class="history-section">
+                <h2 class="section-title">培育记录</h2>
+                <div class="history-list" id="history-list">
+                    <div class="empty-history">暂无培育记录</div>
+                </div>
+            </div>
+
+            <div class="garden-tips">
+                <h3 class="tips-title">💡 小贴士</h3>
+                <div class="tips-list">
+                    <span class="tip">完成25分钟专注 = 浇水1次</span>
+                    <span class="tip">连续4次浇水 = 植物升级</span>
+                    <span class="tip">专注时长累计达到开花时间可能绽放</span>
+                    <span class="tip">中途放弃会导致植物枯萎</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="page" id="page-collection" style="display: none;">
+            <div class="page-header">
+                <h1 class="page-title">植物图鉴</h1>
+                <p class="page-subtitle">收集所有可爱的植物</p>
+            </div>
+
+            <div class="collection-progress">
+                <span class="progress-text">已收集 <span id="collected-count">0</span> / <span id="total-plants">8</span></span>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="collection-progress-bar" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div class="filter-bar">
+                <div class="filter-item active" data-filter="all">全部</div>
+                <div class="filter-item" data-filter="unlocked">已解锁</div>
+                <div class="filter-item" data-filter="locked">未解锁</div>
+            </div>
+
+            <div class="plant-grid" id="plant-grid">
+            </div>
+        </div>
+
+        <div class="page" id="page-ranking" style="display: none;">
+            <div class="page-header">
+                <h1 class="page-title">好友排行榜</h1>
+                <p class="page-subtitle">看看谁的花园最茂盛</p>
+            </div>
+
+            <div class="tabs">
+                <div class="tab-item active" data-rank-tab="tomatoes">
+                    <span class="tab-icon">🍅</span>
+                    <span class="tab-text">今日番茄</span>
+                </div>
+                <div class="tab-item" data-rank-tab="plants">
+                    <span class="tab-icon">🌿</span>
+                    <span class="tab-text">植物数量</span>
+                </div>
+                <div class="tab-item" data-rank-tab="level">
+                    <span class="tab-icon">⭐</span>
+                    <span class="tab-text">花园等级</span>
+                </div>
+            </div>
+
+            <div class="my-rank">
+                <div class="rank-badge" id="my-rank-badge">
+                    <span class="rank-number" id="my-rank-number">1</span>
+                </div>
+                <div class="rank-avatar">
+                    <span class="avatar-emoji">👤</span>
+                </div>
+                <div class="my-info">
+                    <span class="my-name">我</span>
+                    <span class="my-score" id="my-score">0</span>
+                </div>
+                <div class="my-level">
+                    <span>Lv.<span id="my-level-display">1</span></span>
+                </div>
+            </div>
+
+            <div class="ranking-list" id="ranking-list">
+            </div>
+
+            <div class="share-section">
+                <button class="btn btn-primary share-btn">📤 分享我的花园</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="water-modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>💧 浇水小游戏</h2>
+                <button class="modal-close" id="water-modal-close">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="game-area" id="game-area">
+                    <div class="water-target" id="water-target"></div>
+                </div>
+                <div class="game-info">
+                    <span class="game-score">得分: <span id="water-score">0</span></span>
+                    <span class="game-time">时间: <span id="water-time">30</span>s</span>
+                </div>
+                <button class="btn btn-primary" id="btn-start-water-game">开始游戏</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="qa-modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📚 植物百科</h2>
+                <button class="modal-close" id="qa-modal-close">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="question-card" id="question-card">
+                    <h3 class="question-text" id="question-text">问题加载中...</h3>
+                    <div class="options-list" id="options-list">
+                    </div>
+                    <div class="question-result" id="question-result" style="display: none;">
+                        <p class="result-text" id="result-text"></p>
+                        <p class="result-explanation" id="result-explanation"></p>
+                    </div>
+                </div>
+                <button class="btn btn-primary" id="btn-next-question">下一题</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="plant-detail-modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>植物详情</h2>
+                <button class="modal-close" id="plant-detail-close">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-emoji" id="detail-emoji">🌱</div>
+                <h3 class="detail-name" id="detail-name">植物名称</h3>
+                <div class="detail-info">
+                    <div class="info-item">
+                        <span class="info-label">开花时间</span>
+                        <span class="info-value" id="detail-bloom-time">3-8 分钟</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">获取方式</span>
+                        <span class="info-value">完成专注随机解锁</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">植物特性</span>
+                        <span class="info-value" id="detail-description">植物描述</span>
+                    </div>
+                </div>
+                <div class="detail-tips">
+                    <h4 class="tips-header">💡 培育小贴士</h4>
+                    <p class="tips-content" id="detail-tips">培育提示</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
